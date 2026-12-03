@@ -172,7 +172,12 @@ if REDIS_HOST:
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
             'CONFIG': {
-                "hosts": [(REDIS_HOST, int(os.environ.get('REDIS_PORT', 6379)))],
+                "hosts": [{
+                    "host": REDIS_HOST,
+                    "port": int(os.environ.get('REDIS_PORT', 6379)),
+                    "socket_timeout": None,
+                    "socket_connect_timeout": 5,
+                }],
             },
         }
     }
