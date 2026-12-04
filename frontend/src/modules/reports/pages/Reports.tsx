@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FileBarChart, CheckSquare, Square, Download, Package, AlertTriangle, TrendingUp, Hash, FileText } from 'lucide-react';
+import { FileBarChart, CheckSquare, Square, Download, Package, AlertTriangle, TrendingUp, Hash, FileText, ShieldCheck, FileSpreadsheet } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import jsPDF from 'jspdf';
 import { applyAutoTable } from '@/shared/utils/pdfHelper';
@@ -9,7 +9,7 @@ import api from '@/shared/services/api';
 import { useInventoryWebSocket } from '@/modules/inventory/hooks/useInventoryWebSocket';
 import type { Product, Department, Category } from '@/shared/types';
 import { exportToExcel } from '@/shared/utils/exportHelpers';
-import { generateTablePDF } from '@/modules/inventory/utils/productPdfGenerator';
+import { generateTablePDF, generateAuditTablePDF } from '@/modules/inventory/utils/productPdfGenerator';
 
 const Reports = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -357,6 +357,59 @@ const Reports = () => {
     await generateTablePDF(products, `Inventario_Tabla_Equipos_${new Date().toISOString().split('T')[0]}.pdf`, 'INVENTARIO DE EQUIPOS TECNOLÓGICOS');
   };
 
+  const formatAuditDate = (value?: string | null) => {
+    if (!value) return '-';
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
+    const d = match ? new Date(`${match[1]}T12:00:00`) : new Date(value);
+    return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('es-EC');
+  };
+
+  const handleExportAuditPDF = async () => {
+    await generateAuditTablePDF(
+      products,
+      `Reporte_Auditoria_Fiscalizacion_${new Date().toISOString().split('T')[0]}.pdf`,
+      'REPORTE DE AUDITORÍA Y FISCALIZACIÓN - INVENTARIO TECNOLÓGICO'
+    );
+  };
+
+  const handleExportAuditExcel = () => {
+    const sorted = [...products].sort((a, b) => {
+      const deptA = a.department_name || '';
+      const deptB = b.department_name || '';
+      const cmp = deptA.localeCompare(deptB);
+      return cmp !== 0 ? cmp : (a.codigo || '').localeCompare(b.codigo || '');
+    });
+
+    const excelData = sorted.map((p, idx) => {
+      const unitCost = Number(p.costo || 0);
+      const totalCost = unitCost * (p.cantidad || 0);
+      return {
+        'N°': idx + 1,
+        'Código de Activo': p.codigo,
+        'Nombre / Descripción': p.nombre,
+        'Marca': p.marca || '-',
+        'Modelo': p.modelo || '-',
+        'Número de Serie': p.serie || '-',
+        'Color': p.color || '-',
+        'Ubicación / Departamento': p.department_name || '-',
+        'Categoría': p.category_name || '-',
+        'Proveedor': p.supplier_name || '-',
+        'Estado Físico': p.estado || '-',
+        'Fecha de Ingreso': formatAuditDate(p.fecha_ingreso),
+        'Fecha de Compra': formatAuditDate(p.fecha_compra),
+        'Último Mantenimiento': formatAuditDate(p.fecha_ultimo_mantenimiento),
+        'Características Adicionales': p.caracteristicas || '-',
+        'Cantidad': p.cantidad,
+        'Costo Unitario ($)': Number(unitCost.toFixed(2)),
+        'Costo Total ($)': Number(totalCost.toFixed(2)),
+        'Tiene Fotografía': p.image || p.media_url ? 'Sí' : 'No',
+      };
+    });
+
+    exportToExcel(excelData, 'Reporte_Auditoria_Fiscalizacion', 'Auditoría');
+    toast.success('Reporte de auditoría exportado a Excel');
+  };
+
   const handleExportEquiposMaintenancesExcel = async () => {
     try {
       const res = await api.get('/maintenances/');
@@ -428,12 +481,12 @@ const Reports = () => {
       </div>
 
       {/* Exportación Rápida a Excel y PDF */}
-      <div className="mb-8 p-6 bg-gradient-to-r from-emerald-900 to-teal-900 text-white rounded-3xl shadow-md">
+      <div className="mb-6 p-6 bg-emerald-900 text-white rounded-3xl shadow-md">
         <h2 className="text-xl font-black mb-2 flex items-center gap-2">
           <Download className="w-5 h-5 text-emerald-400" /> Exportación Rápida de Inventario Tecnológico
         </h2>
         <p className="text-xs text-emerald-200 font-medium mb-4">
-          Descarga los reportes oficiales con fecha de compra, costos y detalles para auditorías contables y control administrativo.
+          Descarga los reportes oficiales con fecha de compra, costos y detalles para control administrativo.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -457,6 +510,41 @@ const Reports = () => {
           >
             🔧 Excel Mantenimientos
           </button>
+        </div>
+      </div>
+
+      {/* Reporte de Auditoría o Fiscalización */}
+      <div className="mb-8 p-6 bg-white border-2 border-emerald-200 rounded-3xl shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              Fiscalización Oficial
+            </div>
+            <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+              Reporte de Auditoría o Fiscalización
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 font-medium mt-1 max-w-2xl">
+              Genera el documento completo para auditoría con fotografía y todos los campos del producto (código, marca, modelo, serie, color, ubicación, categoría, proveedor, estado, fechas de ingreso/compra/mantenimiento, características y costos).
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+            <button
+              onClick={handleExportAuditPDF}
+              className="px-5 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              <FileText className="w-4 h-4" />
+              PDF Auditoría (Todo)
+            </button>
+            <button
+              onClick={handleExportAuditExcel}
+              className="px-5 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              Excel Auditoría (Todo)
+            </button>
+          </div>
         </div>
       </div>
 

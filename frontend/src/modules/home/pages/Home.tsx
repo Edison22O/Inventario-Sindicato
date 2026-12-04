@@ -1,18 +1,18 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Truck, Layers, ArrowRight, Monitor, Armchair, LayoutDashboard, UserCheck, Award, Clock, FileText } from 'lucide-react';
-
+import { ShieldCheck, Sparkles, Monitor, Clock, Calendar, Radio, Layers } from 'lucide-react';
 import { authService } from '@/services/authService';
 import api from '@/shared/services/api';
-import DriverSelfProfileModal from '@/modules/vehicles/components/DriverSelfProfileModal';
+import { useWebSocket } from '@/shared/context/WebSocketContext';
+import { getImageUrl } from '@/shared/utils/getImageUrl';
 
 const Home = () => {
   const userRole = authService.getUserRole();
   const userName = authService.getUserName();
-  const [orgName, setOrgName] = useState('Sindicato de Choferes');
+  const wsState = useWebSocket();
+
+  const [orgName, setOrgName] = useState('Sindicato de Choferes Profesionales del Cantón Espejo');
   const [logoUrl, setLogoUrl] = useState('/logo.png');
-  const [isDriverModalOpen, setIsDriverModalOpen] = useState(false);
-  const [myProfileStatus, setMyProfileStatus] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const fetchOrgData = async () => {
@@ -20,263 +20,196 @@ const Home = () => {
         const response = await api.get('/system-settings/');
         if (response.data) {
           if (response.data.organization_name) setOrgName(response.data.organization_name);
-          if (response.data.logo) setLogoUrl(response.data.logo);
+          if (response.data.logo) setLogoUrl(getImageUrl(response.data.logo) || response.data.logo);
         }
       } catch (error) {
         console.error('Error fetching org data', error);
       }
     };
     fetchOrgData();
-    checkMyProfile();
   }, []);
 
-  const checkMyProfile = async () => {
-    try {
-      const res = await api.get('/driver-profiles/me/');
-      if (res.data && res.data.exists) {
-        setMyProfileStatus('Completado');
-      } else {
-        setMyProfileStatus('Pendiente');
-      }
-    } catch (error) {
-      setMyProfileStatus(null);
-    }
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const getGreeting = () => {
+    const hour = now.getHours();
+    if (hour < 12) return 'Buenos días';
+    if (hour < 19) return 'Buenas tardes';
+    return 'Buenas noches';
   };
 
-  const techActions = [
+  const formattedDate = now.toLocaleDateString('es-EC', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const formattedTime = now.toLocaleTimeString('es-EC', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+  const pillars = [
     {
-      title: 'Inventario Tecnológico',
-      description: 'Explora y gestiona todos los activos tecnológicos.',
       icon: Monitor,
-      to: '/inventory-dashboard',
-      color: 'bg-emerald-500',
-      lightColor: 'bg-emerald-500/10',
-      textColor: 'text-emerald-500'
-    }
-  ];
-
-  const furnitureActions = [
-    {
-      title: 'Inventario de Mobiliario',
-      description: 'Administra sillas, mesas, estantes y más.',
-      icon: Armchair,
-      to: '/furniture/inventory-dashboard',
-      color: 'bg-amber-500',
-      lightColor: 'bg-amber-500/10',
-      textColor: 'text-amber-500'
-    }
-  ];
-
-  const drivingSchoolActions = [
-    {
-      title: 'Horario del Instructor',
-      description: 'Consulta visual e informativa de clases asignadas.',
-      icon: Clock,
-      to: '/instructor-schedules',
-      color: 'bg-emerald-600',
-      lightColor: 'bg-emerald-600/10',
-      textColor: 'text-emerald-600'
+      title: 'Control de Equipos',
+      description: 'Registro organizado de activos tecnológicos por departamento, categoría y proveedor.',
+      iconBox: 'bg-emerald-600',
     },
     {
-      title: 'Calificación por Fases',
-      description: 'Calificaciones por 5 fases y rotación vehicular.',
-      icon: Award,
-      to: '/evaluations',
-      color: 'bg-amber-600',
-      lightColor: 'bg-amber-600/10',
-      textColor: 'text-amber-600'
-    },
-    {
-      title: 'Reporte de Instructores',
-      description: 'Control semanal e informe de práctica.',
-      icon: FileText,
-      to: '/instructor-reports',
-      color: 'bg-teal-600',
-      lightColor: 'bg-teal-600/10',
-      textColor: 'text-teal-600'
-    }
-  ];
-
-  const conductorActions = [
-    {
-      title: 'Control de Salidas',
-      description: 'Registra entradas, salidas y evidencias de viajes.',
       icon: Layers,
-      to: '/vehicles/trips',
-      color: 'bg-purple-500',
-      lightColor: 'bg-purple-500/10',
-      textColor: 'text-purple-500'
-    }
-  ];
-
-  const vehicleActions = [
-    ...conductorActions,
-    {
-      title: 'Mantenimiento Vehicular',
-      description: 'Consulta y reporta mantenimientos de la flota.',
-      icon: Truck,
-      to: '/vehicles/maintenances',
-      color: 'bg-blue-500',
-      lightColor: 'bg-blue-500/10',
-      textColor: 'text-blue-500'
-    }
-  ];
-
-  const vehicleAdminActions = [
-    {
-      title: 'Panel de Control Vehicular',
-      description: 'Resumen general, alertas e indicadores de vehículos.',
-      icon: LayoutDashboard,
-      to: '/vehicles/dashboard',
-      color: 'bg-emerald-500',
-      lightColor: 'bg-emerald-500/10',
-      textColor: 'text-emerald-500'
+      title: 'Trazabilidad Completa',
+      description: 'Seguimiento continuo de estados, mantenimientos preventivos, correctivos y bajas.',
+      iconBox: 'bg-amber-500',
     },
     {
-      title: 'Flota Vehicular',
-      description: 'Registra y controla los vehículos del sindicato.',
-      icon: Truck,
-      to: '/vehicles/catalog',
-      color: 'bg-blue-500',
-      lightColor: 'bg-blue-500/10',
-      textColor: 'text-blue-500'
-    }
+      icon: Radio,
+      title: 'Sincronización en Vivo',
+      description: 'Actualizaciones instantáneas en toda la plataforma mediante conexión en tiempo real.',
+      iconBox: 'bg-emerald-800',
+    },
   ];
-
-  const isGlobalAdmin = authService.isGlobalAdmin();
-  const isVehicleAdmin = authService.isVehicleAdmin();
-  const isTech = authService.isTech();
-  const isFurniture = authService.isFurniture();
-  const isConductor = authService.isConductor();
-
-  let quickActions: any[] = [];
-
-  if (isGlobalAdmin) {
-    quickActions = [...techActions, ...furnitureActions, ...drivingSchoolActions, ...vehicleAdminActions, ...vehicleActions];
-  } else {
-    if (isTech) quickActions.push(...techActions);
-    if (isFurniture) quickActions.push(...furnitureActions);
-    quickActions.push(...drivingSchoolActions);
-    if (isVehicleAdmin) quickActions.push(...vehicleAdminActions);
-    if (isConductor) quickActions.push(...conductorActions);
-  }
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-center overflow-hidden bg-[#f8fafc]">
-      {/* Premium Dynamic Background */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-[20%] -right-[10%] w-[70%] h-[70%] rounded-full bg-gradient-to-br from-emerald-200/40 to-emerald-400/10 blur-[120px] animate-pulse" style={{ animationDuration: '8s' }} />
-        <div className="absolute -bottom-[20%] -left-[10%] w-[60%] h-[60%] rounded-full bg-gradient-to-tr from-blue-200/40 to-blue-400/10 blur-[120px] animate-pulse" style={{ animationDuration: '10s' }} />
-        <div className="absolute top-[30%] left-[20%] w-[40%] h-[40%] rounded-full bg-gradient-to-tr from-yellow-100/30 to-transparent blur-[100px]" />
-      </div>
-      
-      <div className="relative z-10 max-w-6xl mx-auto w-full px-6 py-12">
-        {/* Header Section */}
-        <div className="mb-12 text-center animate-fade-in-up">
-          <div className="relative z-10 flex flex-col items-center pt-10 pb-8 px-4">
-            <div className="w-24 h-24 bg-white rounded-3xl shadow-xl p-2 mb-8 animate-bounce-slow">
-              <img src={logoUrl} alt="Logo Sindicato" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-            </div>
-            
-            <h1 className="text-4xl md:text-5xl font-extrabold text-emerald-600 tracking-tight text-center mb-4 drop-shadow-sm">
-              Bienvenido, <span className="text-emerald-500">{userName || userRole}</span>
-            </h1>
-            
-            <p className="text-lg md:text-xl text-gray-600 text-center max-w-2xl font-medium">
-              Sistema Integrado de <span className="text-emerald-700 font-bold">{orgName}</span>
-            </p>
-          </div>
-        </div>
-
-        {/* Driver Profile Registration Banner / Card */}
-        {isConductor && (
-          <div className="mb-10 animate-fade-in-up">
-            <div 
-              onClick={() => setIsDriverModalOpen(true)}
-              className="group relative bg-gradient-to-r from-emerald-600 to-teal-700 p-8 rounded-[2.5rem] shadow-xl text-white cursor-pointer hover:shadow-2xl hover:scale-[1.01] transition-all duration-300 overflow-hidden border border-emerald-500/30 flex flex-col md:flex-row items-center justify-between gap-6"
-            >
-              <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-white/10 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-500 pointer-events-none" />
-              
-              <div className="flex items-center gap-6 z-10">
-                <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0 border border-white/30 group-hover:rotate-6 transition-transform duration-300">
-                  <UserCheck className="w-8 h-8 text-white" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-3 mb-1">
-                    <h2 className="text-2xl font-bold">Mi Perfil de Conductor</h2>
-                    {myProfileStatus && (
-                      <span className={`px-3 py-1 rounded-full text-xs font-extrabold tracking-wide uppercase ${
-                        myProfileStatus === 'Completado' 
-                          ? 'bg-emerald-400/30 text-emerald-100 border border-emerald-300/40' 
-                          : 'bg-amber-400/30 text-amber-100 border border-amber-300/40'
-                      }`}>
-                        {myProfileStatus}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-emerald-100 text-sm max-w-xl">
-                    Completa o actualiza tu licencia, teléfono, tipo de sangre y contacto de emergencia para figurar en el directorio oficial de conductores.
-                  </p>
-                </div>
-              </div>
-
-              <div className="z-10 shrink-0">
-                <button className="px-6 py-3 bg-white text-emerald-800 font-bold rounded-2xl shadow-md hover:bg-emerald-50 transition-colors flex items-center gap-2">
-                  <span>{myProfileStatus === 'Completado' ? 'Editar Mi Perfil' : 'Completar Perfil'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Quick Actions Grid */}
-        {quickActions.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 animate-fade-in-up" style={{ animationDelay: '150ms' }}>
-            {quickActions.map((action, index) => {
-              const Icon = action.icon;
-              return (
-                <Link 
-                  key={index} 
-                  to={action.to}
-                  className="group relative bg-white/60 backdrop-blur-2xl p-8 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/80 hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:bg-white/90 transition-all duration-500 transform hover:-translate-y-2 overflow-hidden flex flex-col justify-between"
-                >
-                  <div className={`absolute top-0 right-0 w-64 h-64 ${action.color} opacity-5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 group-hover:opacity-15 transition-opacity duration-500`} />
-                  
-                  <div className="relative z-10 flex items-start justify-between">
-                    <div className="flex-1 pr-6">
-                      <div className={`w-16 h-16 rounded-2xl ${action.lightColor} flex items-center justify-center mb-8 shadow-sm group-hover:scale-110 transition-transform duration-500`}>
-                        <Icon className={`w-8 h-8 ${action.textColor}`} />
-                      </div>
-                      <h3 className="text-xl font-bold text-gray-900 mb-3 tracking-tight group-hover:text-emerald-800 transition-colors">{action.title}</h3>
-                      <p className="text-sm text-gray-500 font-medium leading-relaxed">{action.description}</p>
-                    </div>
-                    <div className={`w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-gray-400 group-hover:${action.color} group-hover:text-white transition-all duration-500 group-hover:rotate-[-45deg] shrink-0 border border-gray-100 group-hover:border-transparent`}>
-                      <ArrowRight className="w-5 h-5" />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="text-center text-gray-500 bg-white/50 backdrop-blur-sm p-12 rounded-3xl border border-gray-100">
-            No tienes módulos asignados. Contacta al administrador.
-          </div>
-        )}
-
-        {/* Decorative footer text */}
-        <div className="mt-16 text-center text-sm font-semibold text-gray-400 uppercase tracking-widest animate-fade-in-up" style={{ animationDelay: '300ms' }}>
-          {quickActions.length > 0 ? 'Selecciona un módulo para comenzar' : ''}
-        </div>
-      </div>
-
-      {/* Driver Self Profile Modal */}
-      <DriverSelfProfileModal
-        isOpen={isDriverModalOpen}
-        onClose={() => setIsDriverModalOpen(false)}
-        onSuccess={() => checkMyProfile()}
+    <div className="relative min-h-full flex flex-col justify-center overflow-hidden bg-slate-50 px-4 sm:px-8 py-10">
+      {/* Subtle Dotted Pattern Background (sin gradientes) */}
+      <div
+        className="absolute inset-0 opacity-[0.04] pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(#065f46 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
       />
+
+      <div className="relative z-10 max-w-5xl mx-auto w-full space-y-8">
+        {/* Main Welcome Card */}
+        <div className="relative overflow-hidden rounded-[2rem] bg-white border border-slate-200/80 shadow-[0_20px_50px_-15px_rgba(6,78,59,0.1)]">
+          {/* Top Solid Emerald Banner Accent */}
+          <div className="h-2.5 w-full bg-emerald-700" />
+
+          <div className="p-8 sm:p-12 md:p-14">
+            <div className="flex flex-col lg:flex-row items-center lg:items-start gap-8 lg:gap-12">
+              {/* Institutional Logo Frame */}
+              <div className="shrink-0">
+                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-[1.75rem] bg-emerald-50/50 border border-emerald-200/70 shadow-sm p-3 flex items-center justify-center">
+                  <img
+                    src={logoUrl}
+                    alt="Logo Institucional"
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Greeting & Organization Info */}
+              <div className="flex-1 text-center lg:text-left">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-4">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Sistema de Inventario Institucional</span>
+                </div>
+
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                  {getGreeting()},{' '}
+                  <span className="text-emerald-700">
+                    {userName || 'Bienvenido'}
+                  </span>
+                </h1>
+
+                <p className="mt-3 text-base sm:text-lg text-slate-600 font-medium max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+                  Bienvenido a la plataforma de gestión de{' '}
+                  <span className="text-emerald-800 font-bold">{orgName}</span>.
+                </p>
+
+                {/* Status & Metadata Pills */}
+                <div className="mt-6 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+                  {userRole && (
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
+                      <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                      <span>Perfil: {userRole}</span>
+                    </div>
+                  )}
+
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold capitalize">
+                    <Calendar className="w-4 h-4 text-emerald-700" />
+                    <span>{formattedDate}</span>
+                  </div>
+
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold tabular-nums">
+                    <Clock className="w-4 h-4 text-amber-600" />
+                    <span>{formattedTime}</span>
+                  </div>
+
+                  <div
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs sm:text-sm font-semibold ${
+                      wsState.isConnected
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : wsState.isConnecting
+                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                        : 'bg-red-50 border-red-200 text-red-800'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        wsState.isConnected
+                          ? 'bg-emerald-500 animate-pulse'
+                          : wsState.isConnecting
+                          ? 'bg-amber-500 animate-ping'
+                          : 'bg-red-500'
+                      }`}
+                    />
+                    <span>
+                      {wsState.isConnected
+                        ? 'Conexión en tiempo real activa'
+                        : wsState.isConnecting
+                        ? 'Conectando servidor...'
+                        : 'Sin conexión en tiempo real'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Informational System Pillars */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {pillars.map((pillar) => {
+            const Icon = pillar.icon;
+            return (
+              <div
+                key={pillar.title}
+                className="group relative bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300"
+              >
+                <div
+                  className={`w-12 h-12 rounded-2xl ${pillar.iconBox} flex items-center justify-center text-white shadow-sm mb-4 group-hover:scale-105 transition-transform duration-300`}
+                >
+                  <Icon className="w-6 h-6" />
+                </div>
+                <h2 className="text-lg font-bold text-slate-900 mb-1.5">
+                  {pillar.title}
+                </h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {pillar.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Subtle Navigation Hint */}
+        <div className="text-center pt-1">
+          <p className="text-xs sm:text-sm font-medium text-slate-400 tracking-wide">
+            Utiliza el menú lateral izquierdo para acceder a todas las secciones del inventario.
+          </p>
+        </div>
+      </div>
     </div>
   );
 };

@@ -4,6 +4,16 @@ import { applyAutoTable } from './pdfHelper';
 
 export const exportToExcel = (data: any[], fileName: string, sheetName: string = 'Reporte') => {
   const worksheet = XLSX.utils.json_to_sheet(data);
+  if (data.length > 0) {
+    const keys = Object.keys(data[0]);
+    worksheet['!cols'] = keys.map((key) => {
+      const maxLen = Math.max(
+        key.length,
+        ...data.map((row) => String(row[key] ?? '').length)
+      );
+      return { wch: Math.min(Math.max(maxLen + 3, 10), 48) };
+    });
+  }
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
   XLSX.writeFile(workbook, `${fileName}_${new Date().toISOString().split('T')[0]}.xlsx`);

@@ -65,6 +65,7 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const subscribersRef = useRef<Set<(payload: WebSocketMessagePayload) => void>>(new Set());
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isMountedRef = useRef(true);
 
   const subscribe = useCallback((callback: (payload: WebSocketMessagePayload) => void) => {
     subscribersRef.current.add(callback);
@@ -80,8 +81,14 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const connect = useCallback(() => {
+    if (!isMountedRef.current) return;
     if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) {
       return;
+    }
+
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
     }
 
     setIsConnecting(true);
@@ -94,17 +101,21 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (!isMountedRef.current || wsRef.current !== ws) {
+          ws.close();
+          return;
+        }
         setIsConnected(true);
         setIsConnecting(false);
         console.log('[WebSocket] Conectado al servidor en tiempo real');
 
-        // Setup ping heartbeat every 30s
+        // Setup ping heartbeat every 25s
         if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
         pingIntervalRef.current = setInterval(() => {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'ping' }));
           }
-        }, 30000);
+        }, 25000);
       };
 
       ws.onmessage = (event) => {
@@ -138,13 +149,22 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
 
       ws.onerror = (error) => {
+        if (!isMountedRef.current) return;
         console.warn('[WebSocket Warning] Error de conexión o reconexión en curso:', error);
       };
 
       ws.onclose = () => {
+        if (wsRef.current === ws) {
+          wsRef.current = null;
+        }
+        if (pingIntervalRef.current) {
+          clearInterval(pingIntervalRef.current);
+          pingIntervalRef.current = null;
+        }
+        if (!isMountedRef.current) return;
+
         setIsConnected(false);
         setIsConnecting(false);
-        if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
 
         console.log('[WebSocket] Desconectado. Reconectando en 5 segundos...');
         reconnectTimeoutRef.current = setTimeout(() => {
@@ -155,20 +175,32 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       console.warn('[WebSocket Warning] No se pudo establecer conexión inicial:', err);
       setIsConnected(false);
       setIsConnecting(false);
-      reconnectTimeoutRef.current = setTimeout(() => {
-        connect();
-      }, 5000);
+      if (isMountedRef.current) {
+        reconnectTimeoutRef.current = setTimeout(() => {
+          connect();
+        }, 5000);
+      }
     }
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     connect();
 
     return () => {
-      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
-      if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
+      isMountedRef.current = false;
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
+      }
+      if (pingIntervalRef.current) {
+        clearInterval(pingIntervalRef.current);
+        pingIntervalRef.current = null;
+      }
       if (wsRef.current) {
-        wsRef.current.close();
+        const socket = wsRef.current;
+        wsRef.current = null;
+        socket.close();
       }
     };
   }, [connect]);
